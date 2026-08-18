@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Offline Difference Tool</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📑</text></svg>">
+<style>
+    :root {
+        --blue: #0066cc;
+        --blue-dark: #0052a3;
+        --green-bg: #d4edda;
+        --red-bg: #f5c2c7;
+        --border: #ddd;
+        --muted: #666;
+        --light: #fafafa;
+        --warning-bg: #fff4ce;
+        --warning-border: #ffb900;
+    }
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        margin: 20px;
+        background: #f5f5f5;
+        color: #333;
+    }
+    .container {
+        max-width: 1600px;
+        margin: 0 auto;
+        background: #fff;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    h2 {
+        margin-top: 0;
+        color: #444;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 20px;
+    }
+    .stats-badge {
+        font-size: 14px;
+        background: var(--blue);
+        color: #fff;
+        padding: 5px 12px;
+        border-radius: 15px;
+        font-weight: normal;
+        display: none;
+        white-space: nowrap;
+    }
+    .editors,.action-bar {
+        display: flex;
+        gap: 20px;
+        margin-bottom: 20px;
+    }
+    .editors-pane {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+    .action-bar-pane {
+        flex: 1;
+        display: flex;
+        gap: 10px;
+        min-width: 0;
+    }
+    label {
+        font-weight: bold;
+        margin-bottom: 5px;
+        color: var(--muted);
+        font-size: 14px;
+    }
+    .file-input-group {
+        margin-bottom: 10px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+    }
+    input[type="file"] {
+        flex: 1;
+        padding: 5px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        background: var(--light);
+        min-width: 0;
+    }
+    textarea {
+        height: 120px;
+        padding: 10px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        font-family: Consolas, Monaco, "Courier New", monospace;
+        resize: vertical;
+        white-space: pre;
+        font-size: 13px;
+        color: #333;
+    }
+    button {
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: bold;
+    }
+    button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    .clear-btn {
+        background: #dc3545;
+        color: #fff;
+        padding: 7px 12px;
+        font-size: 13px;
+    }
+    .clear-btn:hover { background: #bd2130; }
+    .compare-btn {
+        background: var(--blue);
+        color: #fff;
+        padding: 12px 20px;
+        font-size: 16px;
+        flex: 3;
+        min-width: 220px;
+    }
+    .compare-btn:hover { background: var(--blue-dark); }
+    .export-btn {
+        background: #198754;
+        color: #fff;
+        padding: 12px 16px;
+        font-size: 14px;
+        min-width: 130px;
+    }
+    .export-btn:hover { background: #146c43; }
+    .export-btn.html { background: #6f42c1; }
+    .export-btn.html:hover { background: #5a32a3; }
+    .cancel-btn {
+        background: #6c757d;
+        color: #fff;
+        padding: 12px 16px;
+        font-size: 14px;
+        min-width: 110px;
+    }
+    .cancel-btn:hover { background: #5c636a; }
+    .toggle-container {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #eee;
+        border-radius: 4px;
+        font-weight: bold;
+        font-size: 14px;
+        color: #444;
+        cursor: pointer;
+        user-select: none;
+        padding: 0 12px;
+        min-width: 220px;
+    }
+    .toggle-container input { margin-right: 8px; }
+    .filter-container {
+        flex: 2;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        background: #eee;
+        border-radius: 4px;
+        font-weight: bold;
+        font-size: 14px;
+        color: #444;
+        padding: 0 12px;
+        min-width: 0;
+        flex-wrap: wrap;
+    }
+    .filter-container span {
+        color: var(--muted);
+        font-size: 13px;
+        margin-right: 2px;
+    }
+    .filter-option {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        cursor: pointer;
+        user-select: none;
+        white-space: nowrap;
+    }
+    .filter-option input { margin: 0; }
+    .message {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 0 0 15px 0;
+        min-height: 18px;
+    }
+    .message.warning {
+        color: #5f4300;
+        background: var(--warning-bg);
+        border: 1px solid var(--warning-border);
+        padding: 8px 10px;
+        border-radius: 4px;
+    }
+    .pager {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 10px 0;
+        font-size: 13px;
+        color: var(--muted);
+    }
+    .pager button {
+        background: #e9ecef;
+        color: #333;
+        padding: 7px 12px;
+    }
+    .output-container {
+        display: none;
+        font-family: Consolas, Monaco, "Courier New", monospace;
+        background: var(--light);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        max-height: 65vh;
+        overflow: auto;
+    }
+    .diff-row {
+        display: grid;
+        grid-template-columns: 70px minmax(300px, 1fr) 70px minmax(300px, 1fr);
+        min-height: 22px;
+        line-height: 1.5;
+        font-size: 13px;
+        min-width: 900px;
+    }
+    .num {
+        color: #999;
+        text-align: right;
+        padding-right: 10px;
+        border-right: 1px solid #eee;
+        user-select: none;
+        background: #fdfdfd;
+    }
+    .txt {
+        white-space: pre;
+        padding-left: 10px;
+        padding-right: 10px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        box-sizing: border-box;
+    }
+    .left-text { border-right: 1px solid var(--border); }
+    .context .txt { background: #fff; color: var(--muted); }
+    .added .right-text { background: var(--green-bg); color: #24292e; font-weight: bold; }
+    .removed .left-text { background: var(--red-bg); color: #24292e; font-weight: bold; }
+    .changed .left-text { background: #fff4ce; color: #24292e; font-weight: bold; }
+    .changed .right-text { background: #fff4ce; color: #24292e; font-weight: bold; }
+    .inline-change {
+        background: #ffd33d;
+        color: #111;
+        border-radius: 2px;
+        box-shadow: inset 0 -1px 0 rgba(0,0,0,0.25);
+    }
+    .empty { background: #f6f6f6; }
+    .no-diff { padding: 16px; color: var(--muted); }
+    @media (max-width: 900px) {
+        .editors, .action-bar { flex-direction: column; }
+        .toggle-container, .filter-container { min-height: 42px; }
+    }
+
+</style>
+</head>
+<body>
+<div class="container">
+    <h2>
+        <span>📑 Offline Difference Tool</span>
+        <span id="diffStats" class="stats-badge">0 line entries changed</span>
+    </h2>
+    <h5>
+        Made by Charlie Gunning using Microsoft Copilot
+    </h5>
+
+    <div class="editors">
+        <div class="editors-pane">
+            <label for="file1">File 1</label>
+            <div class="file-input-group">
+                <input type="file" id="filePicker1" onchange="loadFile(this, 0)">
+                <button type="button" class="clear-btn" onclick="clearFile(0)">Clear</button>
+            </div>
+            <textarea id="file1" placeholder="Browse for a file above or paste original text here..."></textarea>
+        </div>
+        <div class="editors-pane">
+            <label for="file2">File 2</label>
+            <div class="file-input-group">
+                <input type="file" id="filePicker2" onchange="loadFile(this, 1)">
+                <button type="button" class="clear-btn" onclick="clearFile(1)">Clear</button>
+            </div>
+            <textarea id="file2" placeholder="Browse for a file above or paste modified text here..."></textarea>
+        </div>
+    </div>
+
+    <div class="action-bar">
+        <div class="action-bar-pane">
+        <button type="button" id="compareBtn" class="compare-btn" onclick="compareFiles()">Compare Files</button>
+        <button type="button" id="cancelBtn" class="cancel-btn" onclick="cancelComparison()" disabled>Cancel</button>
+            </div>
+        <div class="action-bar-pane">
+        <div class="filter-container" aria-label="Diff result filters">
+            <span>Show:</span>
+            <label class="filter-option"><input type="checkbox" class="row-filter" id="filterAdded" data-row-type="added" checked onchange="resetRenderPage()">Added</label>
+            <label class="filter-option"><input type="checkbox" class="row-filter" id="filterRemoved" data-row-type="removed" checked onchange="resetRenderPage()">Removed</label>
+            <label class="filter-option"><input type="checkbox" class="row-filter" id="filterChanged" data-row-type="changed" checked onchange="resetRenderPage()">Changed</label>
+            <label class="filter-option"><input type="checkbox" class="row-filter" id="filterContext" data-row-type="context" onchange="resetRenderPage()">Same</label>
+        </div>
+        <button type="button" id="exportCsvBtn" class="export-btn" onclick="exportCsvReport()" disabled>Export CSV</button>
+        <button type="button" id="exportHtmlBtn" class="export-btn html" onclick="exportHtmlReport()" disabled>Export HTML</button>
+        </div>
+    </div>
+
+
+    <p id="message" class="message"></p>
+
+    <div id="pagerTop" class="pager">
+        <button type="button" id="prevBtnTop" onclick="changePage(-1)">Previous</button>
+        <span id="pageInfoTop"></span>
+        <button type="button" id="nextBtnTop" onclick="changePage(1)">Next</button>
+    </div>
+
+    <div id="diffOutput" class="output-container"></div>
+
+    <div id="pagerBottom" class="pager">
+        <button type="button" id="prevBtnBottom" onclick="changePage(-1)">Previous</button>
+        <span id="pageInfoBottom"></span>
+        <button type="button" id="nextBtnBottom" onclick="changePage(1)">Next</button>
+    </div>
+</div>
+
+<script>
+'use strict';
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_TOTAL_LINES = 30000;
+const MAX_EXACT_LINES = 20000;
+const MAX_EXACT_PRODUCT = 50000000;
+const PAGE_SIZE = 3000;
+
+let fileData = [null, null];
+let fileEncoding = ['', ''];
+let fileSources = ['Pasted text', 'Pasted text'];
+let fileLoading = [false, false];
+let compareInProgress = false;
+let diffWorker = null;
+let diffWorkerUrl = null;
+let lastRows = [];
+let lastSummary = null;
+let currentPage = 0;
+
+window.addEventListener('DOMContentLoaded', function () {
+    createDiffWorker();
+    refreshCompareButton();
+    refreshExportButtons();
+});
+window.addEventListener('beforeunload', terminateDiffWorker);
+
+function createDiffWorker() {
+    if (!window.Worker || !window.Blob || !window.URL || !window.TextDecoder) {
+        setMessage('This browser does not support the required production-safe features: Web Worker, Blob URL, and TextDecoder.', true);
+        return;
+    }
+    try {
+        terminateDiffWorker();
+        const blob = new Blob([buildDiffWorkerCode()], { type: 'application/javascript' });
+        diffWorkerUrl = URL.createObjectURL(blob);
+        diffWorker = new Worker(diffWorkerUrl);
+        diffWorker.onmessage = function (event) {
+            compareInProgress = false;
+            refreshCompareButton();
+            const data = event.data || {};
+            if (data.ok) {
+                lastRows = data.rows || [];
+                lastSummary = data.summary || { added: 0, removed: 0, changed: 0, total: 0 };
+                currentPage = 0;
+                refreshExportButtons();
+                if (lastRows.length === 0) {
+                    showNoDiffResult();
+                    setStats(lastSummary);
+                    setMessage('No differences found.');
+                    return;
+                }
+                renderDiff();
+            } else {
+                lastRows = [];
+                lastSummary = null;
+                refreshExportButtons();
+                clearRenderedOutputOnly();
+                setMessage(data.error || 'Comparison failed.', true);
+            }
+        };
+        diffWorker.onerror = function () {
+            compareInProgress = false;
+            clearRenderedOutputOnly();
+            terminateDiffWorker();
+            createDiffWorker();
+            refreshCompareButton();
+            setMessage('Comparison failed inside the Web Worker. The worker has been reset; run Compare again.', true);
+        };
+    } catch (error) {
+        terminateDiffWorker();
+        setMessage('Unable to initialise the Web Worker: ' + (error.message || String(error)), true);
+    }
+}
+function terminateDiffWorker() {
+    if (diffWorker) {
+        diffWorker.terminate();
+        diffWorker = null;
+    }
+    if (diffWorkerUrl) {
+        URL.revokeObjectURL(diffWorkerUrl);
+        diffWorkerUrl = null;
+    }
+}
+
+function loadFile(input, index) {
+    if (!input || !input.files || input.files.length === 0) return;
+    const file = input.files[0];
+    const box = document.getElementById(index === 0 ? 'file1' : 'file2');
+    fileSources[index] = file.webkitRelativePath || file.name || ('File ' + (index + 1));
+    if (!box) return;
+    clearResults();
+    if (file.size > MAX_FILE_BYTES) {
+        fileData[index] = null;
+        fileEncoding[index] = '';
+        fileSources[index] = 'Pasted text';
+        input.value = '';
+        setMessage('File not loaded. Limit is ' + formatBytes(MAX_FILE_BYTES) + ' per file to protect browser stability.', true);
+        refreshCompareButton();
+        return;
+    }
+    fileLoading[index] = true;
+    fileData[index] = null;
+    fileEncoding[index] = '';
+    box.value = '[ Loading: ' + file.name + ' (' + formatBytes(file.size) + ') ]';
+    box.style.color = '#0066cc';
+    box.style.fontWeight = 'bold';
+    box.disabled = true;
+    refreshCompareButton();
+
+    const reader = new FileReader();
+    reader.onload = function (event) {
+        try {
+            const decoded = decodeTextBuffer(event.target.result);
+            fileData[index] = decoded.text;
+            fileEncoding[index] = decoded.encoding;
+            box.value = '[ Loaded: ' + file.name + ' (' + formatBytes(file.size) + ', ' + decoded.encoding + ') ]';
+            if (decoded.warning) setMessage(decoded.warning, true);
+        } catch (error) {
+            fileData[index] = null;
+            fileEncoding[index] = '';
+            fileSources[index] = 'Pasted text';
+            input.value = '';
+            box.value = '';
+            box.disabled = false;
+            box.style.color = '#333';
+            box.style.fontWeight = 'normal';
+            setMessage(error.message || String(error), true);
+        } finally {
+            fileLoading[index] = false;
+            refreshCompareButton();
+        }
+    };
+    reader.onerror = function () {
+        fileLoading[index] = false;
+        fileData[index] = null;
+        fileEncoding[index] = '';
+        fileSources[index] = 'Pasted text';
+        box.disabled = false;
+        refreshCompareButton();
+        setMessage('Unable to read file: ' + file.name, true);
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function decodeTextBuffer(buffer) {
+    const bytes = new Uint8Array(buffer || new ArrayBuffer(0));
+    if (bytes.length === 0) return { text: '', encoding: 'empty text file' };
+    if (hasBom(bytes, [0xEF, 0xBB, 0xBF])) {
+        return { text: decodeWith('utf-8', bytes.subarray(3), true), encoding: 'UTF-8 with BOM' };
+    }
+    if (hasBom(bytes, [0xFF, 0xFE])) {
+        return { text: decodeWith('utf-16le', bytes.subarray(2), true), encoding: 'UTF-16 LE with BOM' };
+    }
+    if (hasBom(bytes, [0xFE, 0xFF])) {
+        return { text: decodeWith('utf-16be', bytes.subarray(2), true), encoding: 'UTF-16 BE with BOM' };
+    }
+    const utf16Guess = guessUtf16(bytes);
+    if (utf16Guess) {
+        return { text: decodeWith(utf16Guess, bytes, true), encoding: utf16Guess.toUpperCase() + ' detected' };
+    }
+    try {
+        return { text: decodeWith('utf-8', bytes, true), encoding: 'UTF-8' };
+    } catch (error) {
+        return {
+            text: decodeWith('windows-1252', bytes, false),
+            encoding: 'Windows-1252 fallback',
+            warning: 'File was not valid UTF-8. It was loaded using Windows-1252 fallback encoding; verify special characters before relying on the diff.'
+        };
+    }
+}
+
+function hasBom(bytes, bom) {
+    if (bytes.length < bom.length) return false;
+    for (let i = 0; i < bom.length; i++) {
+        if (bytes[i] !== bom[i]) return false;
+    }
+    return true;
+}
+
+function decodeWith(label, bytes, fatal) {
+    return new TextDecoder(label, { fatal: !!fatal }).decode(bytes);
+}
+
+function guessUtf16(bytes) {
+    const sampleLength = Math.min(bytes.length, 4096);
+    if (sampleLength < 4) return '';
+    let evenZeros = 0;
+    let oddZeros = 0;
+    for (let i = 0; i < sampleLength; i++) {
+        if (bytes[i] === 0) {
+            if (i % 2 === 0) evenZeros++;
+            else oddZeros++;
+        }
+    }
+    const pairs = Math.floor(sampleLength / 2);
+    if (oddZeros > pairs * 0.35 && evenZeros < pairs * 0.05) return 'utf-16le';
+    if (evenZeros > pairs * 0.35 && oddZeros < pairs * 0.05) return 'utf-16be';
+    return '';
+}
+
+function clearFile(index) {
+    const picker = document.getElementById(index === 0 ? 'filePicker1' : 'filePicker2');
+    const box = document.getElementById(index === 0 ? 'file1' : 'file2');
+    fileData[index] = null;
+    fileEncoding[index] = '';
+    fileSources[index] = 'Pasted text';
+    fileLoading[index] = false;
+    if (picker) picker.value = '';
+    if (box) {
+        box.value = '';
+        box.disabled = false;
+        box.style.color = '#333';
+        box.style.fontWeight = 'normal';
+    }
+    refreshCompareButton();
+    clearResults();
+}
+
+function compareFiles() {
+    if (compareInProgress) return;
+    if (fileLoading[0] || fileLoading[1]) {
+        setMessage('Comparison blocked because a file is still loading.', true);
+        return;
+    }
+    if (!diffWorker) {
+        setMessage('Comparison blocked because the Web Worker is not available in this browser.', true);
+        return;
+    }
+    try {
+        const box1 = document.getElementById('file1');
+        const box2 = document.getElementById('file2');
+        const raw1 = fileData[0] !== null ? fileData[0] : (box1 ? box1.value : '');
+        const raw2 = fileData[1] !== null ? fileData[1] : (box2 ? box2.value : '');
+        setMessage('Comparison running in a Web Worker so the page remains responsive.');
+        clearRenderedOutputOnly();
+        compareInProgress = true;
+        refreshCompareButton();
+        diffWorker.postMessage({ left: raw1, right: raw2 });
+    } catch (error) {
+        compareInProgress = false;
+        refreshCompareButton();
+        lastRows = [];
+        lastSummary = null;
+        refreshExportButtons();
+        clearRenderedOutputOnly();
+        setMessage(error.message || String(error), true);
+    }
+}
+
+function cancelComparison() {
+    if (!compareInProgress) return;
+    compareInProgress = false;
+    terminateDiffWorker();
+    createDiffWorker();
+    clearRenderedOutputOnly();
+    refreshCompareButton();
+    refreshExportButtons();
+    setMessage('Comparison cancelled.');
+}
+function refreshCompareButton() {
+    const button = document.getElementById('compareBtn');
+    const cancelButton = document.getElementById('cancelBtn');
+    if (!button) return;
+    button.disabled = compareInProgress || fileLoading[0] || fileLoading[1] || !diffWorker;
+    if (cancelButton) cancelButton.disabled = !compareInProgress;
+    if (compareInProgress) button.textContent = 'Comparing...';
+    else if (fileLoading[0] || fileLoading[1]) button.textContent = 'Loading file...';
+    else button.textContent = 'Compare Files';
+}
+
+function refreshExportButtons() {
+    const canExport = !compareInProgress && lastSummary !== null;
+    const csvButton = document.getElementById('exportCsvBtn');
+    const htmlButton = document.getElementById('exportHtmlBtn');
+    if (csvButton) csvButton.disabled = !canExport;
+    if (htmlButton) htmlButton.disabled = !canExport;
+}
+
+function resetRenderPage() {
+    currentPage = 0;
+    renderDiff();
+}
+
+function changePage(delta) {
+    const rows = getVisibleRows();
+    const maxPage = Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1);
+    currentPage = Math.min(maxPage, Math.max(0, currentPage + delta));
+    renderDiff();
+}
+
+function renderDiff() {
+    const output = document.getElementById('diffOutput');
+    if (!output) return;
+    output.textContent = '';
+    if (!lastRows || lastRows.length === 0) {
+        output.style.display = 'none';
+        setPager(false, 0, 0, 0);
+        if (lastSummary) setStats(lastSummary);
+        return;
+    }
+    const rows = getVisibleRows();
+    const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    currentPage = Math.min(currentPage, totalPages - 1);
+    const startIndex = currentPage * PAGE_SIZE;
+    const endIndex = Math.min(startIndex + PAGE_SIZE, rows.length);
+    const fragment = document.createDocumentFragment();
+    for (let i = startIndex; i < endIndex; i++) {
+        fragment.appendChild(createRow(rows[i]));
+    }
+    output.appendChild(fragment);
+    output.style.display = 'block';
+    setStats(lastSummary);
+    setPager(rows.length > PAGE_SIZE, currentPage, totalPages, rows.length);
+    if (rows.length === 0) {
+        setMessage('No rows match the selected filters.', true);
+    } else if (rows.length !== lastRows.length) {
+        setMessage('Showing ' + rows.length.toLocaleString() + ' of ' + lastRows.length.toLocaleString() + ' result rows based on the selected filters.');
+    } else {
+        setMessage('');
+    }
+}
+
+function getVisibleRows() {
+    const selectedTypes = getSelectedRowTypes();
+    return lastRows.filter(function (row) {
+        return selectedTypes.has(row.type);
+    });
+}
+
+function getSelectedRowTypes() {
+    const filters = document.querySelectorAll('.row-filter');
+    const selected = new Set();
+    for (const filter of filters) {
+        if (filter.checked) selected.add(filter.dataset.rowType);
+    }
+    return selected;
+}
+
+function createRow(row) {
+    const div = document.createElement('div');
+    div.className = 'diff-row ' + row.type;
+    const leftNumber = document.createElement('div');
+    leftNumber.className = 'num';
+    leftNumber.textContent = row.leftNumber;
+    const leftText = document.createElement('div');
+    leftText.className = 'txt left-text' + (row.leftNumber === '' ? ' empty' : '');
+    const rightNumber = document.createElement('div');
+    rightNumber.className = 'num';
+    rightNumber.textContent = row.rightNumber;
+    const rightText = document.createElement('div');
+    rightText.className = 'txt right-text' + (row.rightNumber === '' ? ' empty' : '');
+    if (row.type === 'changed') {
+        appendInlineDiff(leftText, row.leftText, row.rightText);
+        appendInlineDiff(rightText, row.rightText, row.leftText);
+    } else {
+        leftText.textContent = row.leftText;
+        rightText.textContent = row.rightText;
+    }
+    div.appendChild(leftNumber);
+    div.appendChild(leftText);
+    div.appendChild(rightNumber);
+    div.appendChild(rightText);
+    return div;
+}
+
+function appendInlineDiff(target, text, otherText) {
+    const value = String(text ?? '');
+    const other = String(otherText ?? '');
+    const prefix = commonPrefixLength(value, other);
+    const suffix = commonSuffixLength(value, other, prefix);
+    appendTextNode(target, value.slice(0, prefix));
+    const changed = value.slice(prefix, value.length - suffix);
+    if (changed.length > 0) {
+        const span = document.createElement('span');
+        span.className = 'inline-change';
+        span.textContent = changed;
+        target.appendChild(span);
+    }
+    appendTextNode(target, value.slice(value.length - suffix));
+}
+
+function appendTextNode(target, value) {
+    if (value.length > 0) target.appendChild(document.createTextNode(value));
+}
+
+function commonPrefixLength(a, b) {
+    const max = Math.min(a.length, b.length);
+    let i = 0;
+    while (i < max && a[i] === b[i]) i++;
+    return i;
+}
+
+function commonSuffixLength(a, b, prefixLength) {
+    const max = Math.min(a.length, b.length) - prefixLength;
+    let i = 0;
+    while (i < max && a[a.length - 1 - i] === b[b.length - 1 - i]) i++;
+    return i;
+}
+
+function setStats(summary) {
+    const stats = document.getElementById('diffStats');
+    if (!stats || !summary) return;
+    stats.textContent =
+        summary.total.toLocaleString() + ' changed line entries: ' +
+        summary.changed.toLocaleString() + ' changed, ' +
+        summary.added.toLocaleString() + ' added, ' +
+        summary.removed.toLocaleString() + ' removed';
+    stats.style.display = 'inline-block';
+}
+
+function setPager(show, page, totalPages, totalRows) {
+    const pagers = [document.getElementById('pagerTop'), document.getElementById('pagerBottom')];
+    const infos = [document.getElementById('pageInfoTop'), document.getElementById('pageInfoBottom')];
+    const prevs = [document.getElementById('prevBtnTop'), document.getElementById('prevBtnBottom')];
+    const nexts = [document.getElementById('nextBtnTop'), document.getElementById('nextBtnBottom')];
+    for (const pager of pagers) {
+        if (pager) pager.style.display = show ? 'flex' : 'none';
+    }
+    for (const info of infos) {
+        if (info) info.textContent = 'Page ' + (page + 1) + ' of ' + totalPages + ' (' + totalRows.toLocaleString() + ' displayed rows)';
+    }
+    for (const prev of prevs) {
+        if (prev) prev.disabled = page <= 0;
+    }
+    for (const next of nexts) {
+        if (next) next.disabled = page >= totalPages - 1;
+    }
+}
+
+function clearResults() {
+    lastRows = [];
+    lastSummary = null;
+    currentPage = 0;
+    clearRenderedOutputOnly();
+    setMessage('');
+    refreshExportButtons();
+}
+
+function showNoDiffResult() {
+    const output = document.getElementById('diffOutput');
+    if (!output) return;
+    output.textContent = '';
+    const message = document.createElement('div');
+    message.className = 'no-diff';
+    message.textContent = 'No differences found.';
+    output.appendChild(message);
+    output.style.display = 'block';
+    setPager(false, 0, 0, 0);
+}
+function clearRenderedOutputOnly() {
+    const output = document.getElementById('diffOutput');
+    const stats = document.getElementById('diffStats');
+    if (output) {
+        output.textContent = '';
+        output.style.display = 'none';
+    }
+    if (stats) {
+        stats.textContent = '0 changed line entries';
+        stats.style.display = 'none';
+    }
+    setPager(false, 0, 0, 0);
+}
+
+function setMessage(value, isWarning) {
+    const message = document.getElementById('message');
+    if (!message) return;
+    message.textContent = value || '';
+    message.className = isWarning ? 'message warning' : 'message';
+}
+
+function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + ' bytes';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+    return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+}
+
+
+function exportCsvReport() {
+    if (!lastSummary) {
+        setMessage('Run a comparison before exporting.', true);
+        return;
+    }
+    const lines = [['Type', 'Left Line', 'Right Line', 'Left Text', 'Right Text']];
+    for (const row of lastRows) {
+        lines.push([exportRowType(row.type), row.leftNumber, row.rightNumber, row.leftText, row.rightText]);
+    }
+    const csv = '\uFEFF' + lines.map(function (line) {
+        return line.map(csvCell).join(',');
+    }).join('\r\n');
+    downloadBlob(csv, 'text/csv;charset=utf-8', buildReportFileName('csv'));
+}
+function exportHtmlReport() {
+    if (!lastSummary) {
+        setMessage('Run a comparison before exporting.', true);
+        return;
+    }
+    downloadBlob(buildHtmlReport(), 'text/html;charset=utf-8', buildReportFileName('html'));
+}
+function exportRowType(type) {
+    return type === 'context' ? 'same' : type;
+}
+function buildReportFileName(extension) {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    return 'diff_report_' + stamp + '.' + extension;
+}
+function csvCell(value) {
+    let text = String(value ?? '');
+    if (/^[=+\-@\t\r\n]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+}
+function downloadBlob(content, mimeType, fileName) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    try {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+function buildHtmlReport() {
+    const summary = lastSummary || { added: 0, removed: 0, changed: 0, total: 0 };
+    const generatedAt = new Date().toLocaleString();
+    const rowsHtml = lastRows.length === 0 ? '<p class="no-diff">No differences found.</p>' : lastRows.map(reportRowHtml).join('');
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
+<title>Diff Report</title>
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 20px; color: #333; background: #f5f5f5; }
+.container { max-width: 1600px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 8px; }
+h1 { margin-top: 0; color: #444; }
+.summary { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.badge { background: #0066cc; color: #fff; padding: 6px 12px; border-radius: 16px; font-size: 14px; }
+.generated, .sources { color: #666; font-size: 13px; margin-bottom: 12px; }
+.filters { display: flex; align-items: center; gap: 12px; background: #eee; border-radius: 4px; padding: 10px 12px; margin-bottom: 16px; font-size: 14px; font-weight: bold; color: #444; flex-wrap: wrap; }
+.filters span { color: #666; font-size: 13px; margin-right: 2px; }
+.filters label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; white-space: nowrap; }
+.filters input { margin: 0; }
+.output { font-family: Consolas, Monaco, "Courier New", monospace; border: 1px solid #ddd; border-radius: 4px; overflow: auto; background: #fafafa; }
+.diff-row { display: grid; grid-template-columns: 70px minmax(300px, 1fr) 70px minmax(300px, 1fr); min-height: 22px; line-height: 1.5; font-size: 13px; min-width: 900px; }
+.num { color: #999; text-align: right; padding-right: 10px; border-right: 1px solid #eee; user-select: none; background: #fdfdfd; }
+.txt { white-space: pre; padding-left: 10px; padding-right: 10px; overflow-x: auto; overflow-y: hidden; box-sizing: border-box; }
+.left-text { border-right: 1px solid #ddd; }
+.context .txt { background: #fff; color: #666; }
+.added .right-text { background: #d4edda; color: #24292e; font-weight: bold; }
+.removed .left-text { background: #f5c2c7; color: #24292e; font-weight: bold; }
+.changed .left-text, .changed .right-text { background: #fff4ce; color: #24292e; font-weight: bold; }
+.inline-change { background: #ffd33d; color: #111; border-radius: 2px; box-shadow: inset 0 -1px 0 rgba(0,0,0,0.25); }
+.empty { background: #f6f6f6; }
+.no-diff { padding: 16px; color: #666; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Diff Report</h1>
+<div class="summary"><span class="badge">${summary.total.toLocaleString()} changed line entries</span><span class="badge">${summary.changed.toLocaleString()} changed</span><span class="badge">${summary.added.toLocaleString()} added</span><span class="badge">${summary.removed.toLocaleString()} removed</span></div>
+<div class="generated">Generated: ${escapeHtml(generatedAt)}</div>
+<div class="sources"><div><strong>File 1:</strong> ${escapeHtml(getSourceLabel(0))}</div><div><strong>File 2:</strong> ${escapeHtml(getSourceLabel(1))}</div></div>
+<div class="filters" aria-label="Diff result filters"><span>Show:</span><label><input type="checkbox" class="report-filter" data-row-type="added" checked onchange="filterReportRows()">Added</label><label><input type="checkbox" class="report-filter" data-row-type="removed" checked onchange="filterReportRows()">Removed</label><label><input type="checkbox" class="report-filter" data-row-type="changed" checked onchange="filterReportRows()">Changed</label><label><input type="checkbox" class="report-filter" data-row-type="context" checked onchange="filterReportRows()">Same</label></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:8px;font-weight:bold;color:#444;"><div>File 1: ${escapeHtml(getSourceLabel(0))}</div><div>File 2: ${escapeHtml(getSourceLabel(1))}</div></div><div class="output">${rowsHtml}</div>
+<script>
+function filterReportRows() {
+    var selected = {};
+    var filters = document.querySelectorAll('.report-filter');
+    for (var i = 0; i < filters.length; i++) {
+        if (filters[i].checked) selected[filters[i].getAttribute('data-row-type')] = true;
+    }
+    var rows = document.querySelectorAll('.diff-row');
+    for (var j = 0; j < rows.length; j++) {
+        var type = rows[j].getAttribute('data-row-type');
+        rows[j].style.display = selected[type] ? '' : 'none';
+    }
+}
+<\/script>
+</div>
+</body>
+</html>`;
+}
+function reportRowHtml(row) {
+    const leftNumber = escapeHtml(row.leftNumber);
+    const rightNumber = escapeHtml(row.rightNumber);
+    const leftClass = 'txt left-text' + (row.leftNumber === '' ? ' empty' : '');
+    const rightClass = 'txt right-text' + (row.rightNumber === '' ? ' empty' : '');
+    const leftText = row.type === 'changed' ? inlineDiffHtml(row.leftText, row.rightText) : escapeHtml(row.leftText);
+    const rightText = row.type === 'changed' ? inlineDiffHtml(row.rightText, row.leftText) : escapeHtml(row.rightText);
+    return `<div class="diff-row ${escapeHtml(row.type)}" data-row-type="${escapeHtml(row.type)}"><div class="num">${leftNumber}</div><div class="${leftClass}">${leftText}</div><div class="num">${rightNumber}</div><div class="${rightClass}">${rightText}</div></div>`;
+}
+function getSourceLabel(index) {
+    return fileSources[index] || 'Pasted text';
+}
+function inlineDiffHtml(text, otherText) {
+    const value = String(text ?? '');
+    const other = String(otherText ?? '');
+    const prefix = commonPrefixLength(value, other);
+    const suffix = commonSuffixLength(value, other, prefix);
+    const changed = value.slice(prefix, value.length - suffix);
+    return escapeHtml(value.slice(0, prefix)) + (changed.length > 0 ? '<span class="inline-change">' + escapeHtml(changed) + '</span>' : '') + escapeHtml(value.slice(value.length - suffix));
+}
+function escapeHtml(value) {
+    return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function buildDiffWorkerCode() {
+    return `
+'use strict';
+const MAX_TOTAL_LINES = ${MAX_TOTAL_LINES};
+const MAX_EXACT_LINES = ${MAX_EXACT_LINES};
+const MAX_EXACT_PRODUCT = ${MAX_EXACT_PRODUCT};
+self.onmessage = function (event) {
+    try {
+        const data = event.data || {};
+        const text1 = normaliseText(data.left);
+        const text2 = normaliseText(data.right);
+        validateInputSize(text1, text2);
+        if (arraysEqual(text1, text2)) {
+            self.postMessage({ ok: true, rows: [], summary: { added: 0, removed: 0, changed: 0, total: 0 } });
+            return;
+        }
+        const result = diffLines(text1, text2);
+        self.postMessage({ ok: true, rows: result.rows, summary: result.summary });
+    } catch (error) {
+        self.postMessage({ ok: false, error: error.message || String(error) });
+    }
+};
+function normaliseText(value) {
+    const text = String(value ?? '')
+        .replace(/^\\uFEFF/, '')
+        .replace(/\\r\\n/g, '\\n')
+        .replace(/\\r/g, '\\n');
+    if (text === '') return [];
+    return text.split('\\n');
+}
+function validateInputSize(a, b) {
+    const totalLines = a.length + b.length;
+    if (totalLines > MAX_TOTAL_LINES) {
+        throw new Error('Comparison blocked. Combined line count is ' + totalLines.toLocaleString() + ', limit is ' + MAX_TOTAL_LINES.toLocaleString() + '. Use a smaller extract or a server-side diff for larger files.');
+    }
+}
+function diffLines(a, b) {
+    const prefix = [];
+    let start = 0;
+    while (start < a.length && start < b.length && a[start] === b[start]) {
+        prefix.push(makeContextRow(start + 1, a[start], start + 1, b[start]));
+        start++;
+    }
+    let endA = a.length - 1;
+    let endB = b.length - 1;
+    const suffix = [];
+    while (endA >= start && endB >= start && a[endA] === b[endB]) {
+        suffix.push(makeContextRow(endA + 1, a[endA], endB + 1, b[endB]));
+        endA--;
+        endB--;
+    }
+    const middleA = a.slice(start, endA + 1);
+    const middleB = b.slice(start, endB + 1);
+    validateExactDiffSize(middleA, middleB);
+    const edits = myersDiff(middleA, middleB);
+    const middle = editsToRows(edits, start, start);
+    const rows = prefix.concat(middle, suffix.reverse());
+    return { rows: rows, summary: summariseRows(rows) };
+}
+function validateExactDiffSize(a, b) {
+    const total = a.length + b.length;
+    const product = a.length * b.length;
+
+    if (total > MAX_EXACT_LINES) {
+        throw new Error(
+            'Comparison blocked. Too many changed lines (' +
+            total.toLocaleString() +
+            ' of ' +
+            MAX_EXACT_LINES.toLocaleString() +
+            ' allowed).'
+        );
+    }
+
+    if (product > MAX_EXACT_PRODUCT) {
+        throw new Error(
+            'Comparison blocked. The changed sections are too large (' +
+            product.toLocaleString() +
+            ' of ' +
+            MAX_EXACT_PRODUCT.toLocaleString() +
+            ' allowed).'
+        );
+    }
+}
+function myersDiff(a, b) {
+    const n = a.length;
+    const m = b.length;
+    const max = n + m;
+    const size = (2 * max) + 3;
+    const offset = max + 1;
+    const trace = [];
+    let v = new Int32Array(size);
+    v[offset + 1] = 0;
+    for (let d = 0; d <= max; d++) {
+        for (let k = -d; k <= d; k += 2) {
+            let x;
+            if (k === -d || (k !== d && v[offset + k - 1] < v[offset + k + 1])) {
+                x = v[offset + k + 1];
+            } else {
+                x = v[offset + k - 1] + 1;
+            }
+            let y = x - k;
+            while (x < n && y < m && a[x] === b[y]) {
+                x++;
+                y++;
+            }
+            v[offset + k] = x;
+            if (x >= n && y >= m) {
+                trace.push(v.slice());
+                return backtrack(trace, a, b, offset);
+            }
+        }
+        trace.push(v.slice());
+    }
+    return [];
+}
+function backtrack(trace, a, b, offset) {
+    let x = a.length;
+    let y = b.length;
+    const edits = [];
+    for (let d = trace.length - 1; d > 0; d--) {
+        const previous = trace[d - 1];
+        const k = x - y;
+        let previousK;
+        if (k === -d || (k !== d && previous[offset + k - 1] < previous[offset + k + 1])) {
+            previousK = k + 1;
+        } else {
+            previousK = k - 1;
+        }
+        const previousX = previous[offset + previousK];
+        const previousY = previousX - previousK;
+        while (x > previousX && y > previousY) {
+            edits.push({ type: 'equal', aIndex: x - 1, bIndex: y - 1, text: a[x - 1] });
+            x--;
+            y--;
+        }
+        if (x === previousX) {
+            edits.push({ type: 'added', bIndex: y - 1, text: b[y - 1] });
+            y--;
+        } else {
+            edits.push({ type: 'removed', aIndex: x - 1, text: a[x - 1] });
+            x--;
+        }
+    }
+    while (x > 0 && y > 0) {
+        edits.push({ type: 'equal', aIndex: x - 1, bIndex: y - 1, text: a[x - 1] });
+        x--;
+        y--;
+    }
+    while (x > 0) {
+        edits.push({ type: 'removed', aIndex: x - 1, text: a[x - 1] });
+        x--;
+    }
+    while (y > 0) {
+        edits.push({ type: 'added', bIndex: y - 1, text: b[y - 1] });
+        y--;
+    }
+    return edits.reverse();
+}
+function editsToRows(edits, aOffset, bOffset) {
+    const rows = [];
+    let removed = [];
+    let added = [];
+    function flushChanges() {
+        const max = Math.max(removed.length, added.length);
+        for (let i = 0; i < max; i++) {
+            const left = removed[i] || null;
+            const right = added[i] || null;
+            if (left && right) {
+                if (left.text === '' && right.text !== '') {
+                    rows.push({ type: 'added', leftNumber: '', leftText: '', rightNumber: right.index + bOffset + 1, rightText: right.text });
+                } else if (left.text !== '' && right.text === '') {
+                    rows.push({ type: 'removed', leftNumber: left.index + aOffset + 1, leftText: left.text, rightNumber: '', rightText: '' });
+                } else {
+                    rows.push({ type: 'changed', leftNumber: left.index + aOffset + 1, leftText: left.text, rightNumber: right.index + bOffset + 1, rightText: right.text });
+                }
+            } else if (left) {
+                rows.push({ type: 'removed', leftNumber: left.index + aOffset + 1, leftText: left.text, rightNumber: '', rightText: '' });
+            } else if (right) {
+                rows.push({ type: 'added', leftNumber: '', leftText: '', rightNumber: right.index + bOffset + 1, rightText: right.text });
+            }
+        }
+        removed = [];
+        added = [];
+    }
+    for (const edit of edits) {
+        if (edit.type === 'equal') {
+            flushChanges();
+            rows.push(makeContextRow(edit.aIndex + aOffset + 1, edit.text, edit.bIndex + bOffset + 1, edit.text));
+        } else if (edit.type === 'removed') {
+            removed.push({ index: edit.aIndex, text: edit.text });
+        } else if (edit.type === 'added') {
+            added.push({ index: edit.bIndex, text: edit.text });
+        }
+    }
+    flushChanges();
+    return rows;
+}
+function makeContextRow(leftNumber, leftText, rightNumber, rightText) {
+    return { type: 'context', leftNumber: leftNumber, leftText: leftText, rightNumber: rightNumber, rightText: rightText };
+}
+function summariseRows(rows) {
+    let added = 0;
+    let removed = 0;
+    let changed = 0;
+    for (const row of rows) {
+        if (row.type === 'added') added++;
+        if (row.type === 'removed') removed++;
+        if (row.type === 'changed') changed++;
+    }
+    return { added: added, removed: removed, changed: changed, total: added + removed + changed };
+}
+function arraysEqual(a, b) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return false;
+    }
+    return true;
+}
+`;
+}
+</script>
+</body>
+</html>
