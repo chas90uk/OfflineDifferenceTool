@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Offline Difference Tool</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📑</text></svg>">
+<!-- <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📑</text></svg>"> -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%27http://w3.org📑%3C/text%3E%3C/svg%3E">
+
 <style>
     :root {
         --blue: #0066cc;
@@ -86,6 +88,27 @@
         background: var(--light);
         min-width: 0;
     }
+    .file-input-group.drag-over {
+        outline: 2px dashed var(--blue);
+        outline-offset: 2px;
+        background: #eef6ff;
+    }
+
+    .file-drop-zone {
+        flex: 1;
+        border: 2px dashed #c5d9f1;
+        border-radius: 4px;
+        background: var(--light);
+        padding: 10px;
+        text-align: center;
+        cursor: pointer;
+        min-width: 0;
+    }
+    .file-drop-zone.drag-over {
+        border-color: var(--blue);
+        background: #eef6ff;
+    }
+    .file-drop-text { font-size: 13px; color: var(--muted); }
     textarea {
         height: 20px;
         padding: 10px;
@@ -309,19 +332,19 @@
 </head>
 <body>
 <div class="container">
-    <h2>
+    <h1>
         <span>📑 Offline Difference Tool</span>
         <span id="diffStats" class="stats-badge">0 line entries changed</span>
-    </h2>
-    <h5>
+    </h1>
+    <h2>
         Made by Charlie Gunning using Microsoft Copilot
-    </h5>
+    </h2>
 
     <div class="editors">
         <div class="editors-pane">
             <label for="file1">File 1</label>
             <div class="file-input-group">
-                <input type="file" id="filePicker1" onchange="loadFile(this, 0)">
+                <div id="dropZone1" class="file-drop-zone"><input type="file" id="filePicker1" onchange="loadFile(this, 0)" style="display:none"><div class="file-drop-text">📂 Click to select a file or drag and drop here</div></div>
                 <button type="button" class="clear-btn" onclick="clearFile(0)">Clear</button>
             </div>
             <textarea id="file1" placeholder="Browse for a file above or paste original text here..."></textarea>
@@ -329,7 +352,7 @@
         <div class="editors-pane">
             <label for="file2">File 2</label>
             <div class="file-input-group">
-                <input type="file" id="filePicker2" onchange="loadFile(this, 1)">
+                <div id="dropZone2" class="file-drop-zone"><input type="file" id="filePicker2" onchange="loadFile(this, 1)" style="display:none"><div class="file-drop-text">📂 Click to select a file or drag and drop here</div></div>
                 <button type="button" class="clear-btn" onclick="clearFile(1)">Clear</button>
             </div>
             <textarea id="file2" placeholder="Browse for a file above or paste modified text here..."></textarea>
@@ -342,7 +365,7 @@
         <button type="button" id="cancelBtn" class="cancel-btn" onclick="cancelComparison()" disabled>Cancel</button>
             </div>
         <div class="action-bar-pane">
-        <div class="filter-container" aria-label="Diff result filters">
+        <div class="filter-container" role="group" aria-label="Diff result filters">
             <span>Show:</span>
             <label class="filter-option"><input type="checkbox" class="row-filter" id="filterAdded" data-row-type="added" checked onchange="resetRenderPage()">Added</label>
             <label class="filter-option"><input type="checkbox" class="row-filter" id="filterRemoved" data-row-type="removed" checked onchange="resetRenderPage()">Removed</label>
@@ -397,6 +420,7 @@ window.addEventListener('DOMContentLoaded', function () {
     refreshCompareButton();
     refreshExportButtons();
     initialiseSharedHorizontalScroll();
+    initialiseDragAndDrop();
 });
 window.addEventListener('resize', updateSharedHorizontalScroll);
 window.addEventListener('beforeunload', terminateDiffWorker);
@@ -459,9 +483,59 @@ function terminateDiffWorker() {
     }
 }
 
+function initialiseDragAndDrop() {
+    setupDropZone(document.getElementById('filePicker1'), document.getElementById('dropZone1'), 0);
+    setupDropZone(document.getElementById('filePicker2'), document.getElementById('dropZone2'), 1);
+    window.addEventListener('dragover', preventFileNavigation);
+    window.addEventListener('drop', preventFileNavigation);
+}
+function preventFileNavigation(event) {
+    event.preventDefault();
+}
+function setupDropZone(input, zone, index) {
+    if (!input || !zone) return;
+    const text = zone.querySelector('.file-drop-text');
+    const defaultText = '📂 Click to select a file or drag and drop here';
+    zone.addEventListener('click', function () {
+        input.click();
+    });
+    zone.addEventListener('dragenter', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        zone.classList.add('drag-over');
+        if (text) text.textContent = '⬇ Release to load file';
+    });
+    zone.addEventListener('dragover', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+        zone.classList.add('drag-over');
+        if (text) text.textContent = '⬇ Release to load file';
+    });
+    zone.addEventListener('dragleave', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.relatedTarget && zone.contains(event.relatedTarget)) return;
+        zone.classList.remove('drag-over');
+        if (text) text.textContent = defaultText;
+    });
+    zone.addEventListener('drop', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        zone.classList.remove('drag-over');
+        if (text) text.textContent = defaultText;
+        const files = event.dataTransfer && event.dataTransfer.files;
+        if (!files || files.length === 0) return;
+        loadFileObject(files[0], input, index);
+    });
+}
+
 function loadFile(input, index) {
     if (!input || !input.files || input.files.length === 0) return;
-    const file = input.files[0];
+    loadFileObject(input.files[0], input, index);
+}
+function loadFileObject(file, input, index) {
+    if (!file || !input) return;
     const box = document.getElementById(index === 0 ? 'file1' : 'file2');
     fileSources[index] = file.webkitRelativePath || file.name || ('File ' + (index + 1));
     if (!box) return;
@@ -1029,7 +1103,7 @@ h1 { margin-top: 0; color: #444; }
 <div class="summary"><span class="badge">${summary.total.toLocaleString()} changed line entries</span><span class="badge">${summary.changed.toLocaleString()} changed</span><span class="badge">${summary.added.toLocaleString()} added</span><span class="badge">${summary.removed.toLocaleString()} removed</span></div>
 <div class="generated">Generated: ${escapeHtml(generatedAt)}</div>
 <div class="sources"><div><strong>File 1:</strong> ${escapeHtml(getSourceLabel(0))}</div><div><strong>File 2:</strong> ${escapeHtml(getSourceLabel(1))}</div></div>
-<div class="filters" aria-label="Diff result filters"><span>Show:</span><label><input type="checkbox" class="report-filter" data-row-type="added" checked onchange="filterReportRows()">Added</label><label><input type="checkbox" class="report-filter" data-row-type="removed" checked onchange="filterReportRows()">Removed</label><label><input type="checkbox" class="report-filter" data-row-type="changed" checked onchange="filterReportRows()">Changed</label><label><input type="checkbox" class="report-filter" data-row-type="context" checked onchange="filterReportRows()">Same</label></div>
+<div class="filters" role="group" aria-label="Diff result filters"><span>Show:</span><label><input type="checkbox" class="report-filter" data-row-type="added" checked onchange="filterReportRows()">Added</label><label><input type="checkbox" class="report-filter" data-row-type="removed" checked onchange="filterReportRows()">Removed</label><label><input type="checkbox" class="report-filter" data-row-type="changed" checked onchange="filterReportRows()">Changed</label><label><input type="checkbox" class="report-filter" data-row-type="context" checked onchange="filterReportRows()">Same</label></div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:8px;font-weight:bold;color:#444;"><div>File 1: ${escapeHtml(getSourceLabel(0))}</div><div>File 2: ${escapeHtml(getSourceLabel(1))}</div></div><div id="reportOutput" class="output">${rowsHtml}</div><div id="reportSharedHorizontalScroll" class="shared-horizontal-scroll"><div id="reportSharedHorizontalScrollInner" class="shared-horizontal-scroll-inner"></div></div>
 <script>
 function filterReportRows() {
